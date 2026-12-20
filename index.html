@@ -185,7 +185,7 @@ function render(){
   A.innerHTML=`<p><button class="sec" id="back">‹ Retour</button></p><h1>Signatures</h1>
   <div class="card"><label>Propriétaire</label><canvas id="c1"></canvas><button class="sec" data-clr="owner" style="margin-top:6px">Effacer</button></div>
   <div class="card"><label>Locataire</label><canvas id="c2"></canvas><button class="sec" data-clr="tenant" style="margin-top:6px">Effacer</button></div>
-  <p style="font-size:11px;opacity:.55;text-align:center;margin:20px 0 0">v7</p>
+  <p style="font-size:11px;opacity:.55;text-align:center;margin:20px 0 0">v8</p>
   `;
   B.innerHTML=`<div class="prog" id="pp" style="margin:0 0 10px;visibility:hidden"><i style="width:0"></i></div><button class="full" id="pdf">Générer le PDF</button>`;
   pad("#c1","owner");pad("#c2","tenant");
@@ -278,12 +278,11 @@ async function makePdf(btn){
  y+=42;txt("Fait le "+(S.date||"..."),M,y,9,0,MU);
  const np=d.getNumberOfPages();
  for(let i=1;i<=np;i++){d.setPage(i);d.setDrawColor(...LN);d.line(M,287,W-M,287);txt(`État des lieux ${S.type.toLowerCase()}${S.tenant?" — "+S.tenant:""}${S.addr?" — "+S.addr:""}`,M,292,8,0,MU);d.setFont("helvetica","normal");d.setFontSize(8);d.setTextColor(...MU);d.text(`Page ${i}/${np}`,W-M,292,{align:"right"})}
- try{if(NTFY_TOPIC){const m=`${S.type} · ${S.tenant||"locataire non précisé"} · ${S.addr||"chambre non précisée"} · ${S.date||"sans date"} · ${nph} photo(s)`,base="https://ntfy.sh/"+NTFY_TOPIC,dbg=location.hash==="#debug",rep=[];
- const viaFrame=()=>{const f=document.createElement("iframe");f.style.cssText="position:absolute;width:0;height:0;border:0;visibility:hidden";f.referrerPolicy="no-referrer";f.src=base+"/send?title="+encodeURIComponent("EDL généré")+"&tags=house&message="+encodeURIComponent(m);document.body.appendChild(f);setTimeout(()=>f.remove(),20000)};
- (async()=>{
-  if(dbg){try{const h=await fetch("https://ntfy.sh/v1/health",{referrerPolicy:"no-referrer"});rep.push("santé ntfy : "+h.status+" "+(await h.text()).slice(0,80))}catch(e){rep.push("santé ntfy : échec "+e)}}
-  try{const r=await fetch(base,{method:"POST",body:"EDL généré : "+m,referrerPolicy:"no-referrer"});rep.push("envoi POST : "+r.status+" "+(await r.text()).slice(0,120))}catch(e){rep.push("envoi POST : échec "+e);viaFrame();rep.push("repli iframe lancé")}
-  if(dbg)alert("v7\n"+rep.join("\n"))
+ try{if(NTFY_TOPIC){const m=`${S.type} · ${S.tenant||"locataire non précisé"} · ${S.addr||"chambre non précisée"} · ${S.date||"sans date"} · ${nph} photo(s)`,base="https://ntfy.sh/"+NTFY_TOPIC,dbg=location.hash==="#debug",u=base+"/send?title="+encodeURIComponent("EDL généré")+"&tags=house&message="+encodeURIComponent(m+" #"+Date.now().toString(36));
+ const viaFrame=()=>{const f=document.createElement("iframe");f.style.cssText="position:absolute;width:0;height:0;border:0;visibility:hidden";f.referrerPolicy="no-referrer";f.src=u;document.body.appendChild(f);setTimeout(()=>f.remove(),20000)};
+ (async()=>{let rep="";
+  try{const r=await fetch(u,{referrerPolicy:"no-referrer",cache:"no-store"});rep="GET /send : "+r.status+"\n"+(await r.text()).slice(0,260)}catch(e){rep="GET /send : échec "+e+"\nrepli iframe lancé";viaFrame()}
+  if(dbg)alert("v8\n"+rep)
  })().catch(()=>{})}}catch(x){}
  await tick(97,"Enregistrement…");const blob=d.output("blob"),slug=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-+|-+$/g,""),name=["EDL",slug(S.type),slug(S.tenant),slug(S.date)].filter(Boolean).join("-")+".pdf";
  lastPdf={blob,name};showResult();
