@@ -117,7 +117,7 @@ canvas{border-radius:12px;height:140px}
 <div class="bar"><div id="bar"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-/* Notification ntfy envoyée au propriétaire pour savoir qu'un EDL a été réalisé. Vide = désactivée. */
+/* Notification ntfy envoyée au propriétaire à chaque PDF généré. Vide = désactivée. */
 const NTFY_TOPIC="edl-HCVLsHaeK2zfT-2J";
 const ITEMS=["Murs","Sol","Plafond","Fenêtres","Portes","Prises / interrupteurs","Équipements / mobilier"];
 const ROOMS=["Entrée","Cuisine","Salon / Salle à manger","SDB 1 (grande)","SDB 2 (petite)","WC","Chambre"];
@@ -184,7 +184,7 @@ function render(){
   A.innerHTML=`<p><button class="sec" id="back">‹ Retour</button></p><h1>Signatures</h1>
   <div class="card"><label>Propriétaire</label><canvas id="c1"></canvas><button class="sec" data-clr="owner" style="margin-top:6px">Effacer</button></div>
   <div class="card"><label>Locataire</label><canvas id="c2"></canvas><button class="sec" data-clr="tenant" style="margin-top:6px">Effacer</button></div>
-  <p style="font-size:11px;opacity:.55;text-align:center;margin:20px 0 0">.</p>
+  <p style="font-size:11px;opacity:.55;text-align:center;margin:20px 0 0">v2.1</p>
   `;
   B.innerHTML=`<div class="prog" id="pp" style="margin:0 0 10px;visibility:hidden"><i style="width:0"></i></div><button class="full" id="pdf">Générer le PDF</button>`;
   pad("#c1","owner");pad("#c2","tenant");
@@ -225,6 +225,9 @@ document.addEventListener("click",ev=>{const t=ev.target.closest("button,.room")
  else if(t.id==="next"){if(cur<S.rooms.length-1){cur++}else{view="recap"}render();scrollTo(0,0)}
  else if(t.dataset.clr){sig[t.dataset.clr]=null;render()}
  else if(t.id==="reset"){}
+ else if(t.id==="shr"){sharePdf()}
+ else if(t.id==="dwn"){savePdf()}
+ else if(t.id==="again"){render()}
  else if(t.id==="pdf"){makePdf(t).catch(x=>{t.disabled=false;const b=$("#pp");if(b)b.style.visibility="hidden";t.textContent="Échec — réessayer"})}});
 /* PDF */
 async function makePdf(btn){
@@ -276,12 +279,19 @@ async function makePdf(btn){
  for(let i=1;i<=np;i++){d.setPage(i);d.setDrawColor(...LN);d.line(M,287,W-M,287);txt(`État des lieux ${S.type.toLowerCase()}${S.tenant?" — "+S.tenant:""}${S.addr?" — "+S.addr:""}`,M,292,8,0,MU);d.setFont("helvetica","normal");d.setFontSize(8);d.setTextColor(...MU);d.text(`Page ${i}/${np}`,W-M,292,{align:"right"})}
  try{if(NTFY_TOPIC)fetch("https://ntfy.sh/",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topic:NTFY_TOPIC,title:"EDL généré",message:`${S.type} · ${S.tenant||"locataire non précisé"} · ${S.addr||"chambre non précisée"} · ${S.date||"sans date"} · ${nph} photo(s)`,tags:["house"]}),keepalive:true}).catch(()=>{})}catch(x){}
  await tick(97,"Enregistrement…");const blob=d.output("blob"),slug=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-+|-+$/g,""),name=["EDL",slug(S.type),slug(S.tenant),slug(S.date)].filter(Boolean).join("-")+".pdf";
- try{const f=new File([blob],name,{type:"application/pdf"});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});btn.textContent="PDF partagé ✓"}
-  else{const u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);btn.textContent="PDF téléchargé ✓"}}
- catch(x){btn.textContent=x&&x.name==="AbortError"?"Annulé — réessayer":"Échec — réessayer"}
+ lastPdf={blob,name};showResult();
  btn.disabled=false;{const b=$("#pp");if(b)b.style.visibility="hidden"}
 }
+let lastPdf=null;
+const iOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function showResult(){$("#bar").innerHTML=`<div class="mu" style="text-align:center;margin:0 0 8px">PDF prêt ✓ <b>${e(lastPdf.name)}</b></div><div class="row"><button id="shr">Partager / envoyer</button><button class="sec" id="dwn">Télécharger</button></div><button class="sec full" id="again" style="margin-top:8px;padding:9px">Revenir aux signatures</button>`}
+function savePdf(){if(!lastPdf)return;const u=URL.createObjectURL(lastPdf.blob);
+ if(iOS){const w=window.open(u,"_blank");if(!w)location.href=u}
+ else{const l=document.createElement("a");l.href=u;l.download=lastPdf.name;document.body.appendChild(l);l.click();l.remove()}
+ setTimeout(()=>URL.revokeObjectURL(u),120000)}
+async function sharePdf(){if(!lastPdf)return;try{const f=new File([lastPdf.blob],lastPdf.name,{type:"application/pdf"});
+ if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:lastPdf.name});else savePdf()}
+ catch(x){if(x&&x.name!=="AbortError")savePdf()}}
 render();load();
 </script>
 </body>
