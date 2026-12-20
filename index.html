@@ -117,6 +117,8 @@ canvas{border-radius:12px;height:140px}
 <div class="bar"><div id="bar"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
+/* Mode diagnostic : ajouter #debug à l'adresse affiche une console de développement (Console, Network) sur le téléphone. */
+if(location.hash==="#debug"){const _s=document.createElement("script");_s.src="https://cdn.jsdelivr.net/npm/eruda@3.4.3";_s.onload=()=>eruda.init();document.head.appendChild(_s)}
 /* Notification ntfy envoyée au propriétaire à chaque PDF généré. Vide = désactivée. */
 const NTFY_TOPIC="edl-HCVLsHaeK2zfT-2J";
 const ITEMS=["Murs","Sol","Plafond","Fenêtres","Portes","Prises / interrupteurs","Équipements / mobilier"];
