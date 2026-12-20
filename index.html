@@ -185,7 +185,7 @@ function render(){
   A.innerHTML=`<p><button class="sec" id="back">‹ Retour</button></p><h1>Signatures</h1>
   <div class="card"><label>Propriétaire</label><canvas id="c1"></canvas><button class="sec" data-clr="owner" style="margin-top:6px">Effacer</button></div>
   <div class="card"><label>Locataire</label><canvas id="c2"></canvas><button class="sec" data-clr="tenant" style="margin-top:6px">Effacer</button></div>
-  <p style="font-size:11px;opacity:.55;text-align:center;margin:20px 0 0">v5</p>
+  <p style="font-size:11px;opacity:.55;text-align:center;margin:20px 0 0">v6</p>
   `;
   B.innerHTML=`<div class="prog" id="pp" style="margin:0 0 10px;visibility:hidden"><i style="width:0"></i></div><button class="full" id="pdf">Générer le PDF</button>`;
   pad("#c1","owner");pad("#c2","tenant");
@@ -278,8 +278,9 @@ async function makePdf(btn){
  y+=42;txt("Fait le "+(S.date||"..."),M,y,9,0,MU);
  const np=d.getNumberOfPages();
  for(let i=1;i<=np;i++){d.setPage(i);d.setDrawColor(...LN);d.line(M,287,W-M,287);txt(`État des lieux ${S.type.toLowerCase()}${S.tenant?" — "+S.tenant:""}${S.addr?" — "+S.addr:""}`,M,292,8,0,MU);d.setFont("helvetica","normal");d.setFontSize(8);d.setTextColor(...MU);d.text(`Page ${i}/${np}`,W-M,292,{align:"right"})}
- try{if(NTFY_TOPIC){const m=`EDL généré : ${S.type} · ${S.tenant||"locataire non précisé"} · ${S.addr||"chambre non précisée"} · ${S.date||"sans date"} · ${nph} photo(s)`,dbg=location.hash==="#debug",base="https://ntfy.sh/"+NTFY_TOPIC;
- fetch(base,{method:"POST",body:m}).then(async r=>{const t=await r.text().catch(()=>"");if(dbg)alert("v5 : ntfy a répondu "+r.status+"\n"+t.slice(0,300))}).catch(e=>{if(dbg)alert("v5 : échec de l’envoi ntfy : "+e);fetch(base+"/send?message="+encodeURIComponent(m),{mode:"no-cors"}).catch(()=>{})})}}catch(x){}
+ try{if(NTFY_TOPIC){const m=`${S.type} · ${S.tenant||"locataire non précisé"} · ${S.addr||"chambre non précisée"} · ${S.date||"sans date"} · ${nph} photo(s)`,u="https://ntfy.sh/"+NTFY_TOPIC+"/send?title="+encodeURIComponent("EDL généré")+"&tags=house&message="+encodeURIComponent(m),f=document.createElement("iframe");
+ f.style.cssText="position:absolute;width:0;height:0;border:0;visibility:hidden";f.setAttribute("aria-hidden","true");f.src=u;document.body.appendChild(f);setTimeout(()=>f.remove(),20000);
+ if(location.hash==="#debug")alert("v6 : envoi ntfy lancé (méthode iframe)")}}catch(x){}
  await tick(97,"Enregistrement…");const blob=d.output("blob"),slug=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-+|-+$/g,""),name=["EDL",slug(S.type),slug(S.tenant),slug(S.date)].filter(Boolean).join("-")+".pdf";
  lastPdf={blob,name};showResult();
  btn.disabled=false;{const b=$("#pp");if(b)b.style.visibility="hidden"}
