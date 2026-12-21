@@ -128,6 +128,31 @@ const EXTRA={Chambre:["Armoire","Bureau","Matelas","Oreiller","Couette"],Cuisine
 const CHAMBRES=["Chambre 1 (salon) - 9 m²","Chambre 2 (milieu couloir) - 10 m²","Chambre 3 (au fond à gauche) - 10 m²","Chambre 4 (au fond à droite) - 11 m²"];
 const fresh=()=>({type:"Entrée",addr:"",date:"",tenant:"",compteurs:"",cles:"",
  rooms:ROOMS.map(n=>({name:n,items:ITEMS.filter(l=>!(n==="Entrée"&&["Fenêtres","Prises / interrupteurs","Équipements / mobilier"].includes(l))&&!(["Cuisine","Salon / Salle à manger"].includes(n)&&l==="Portes")&&!(n==="WC"&&["Fenêtres","Prises / interrupteurs","Équipements / mobilier"].includes(l))).flatMap(l=>l==="Équipements / mobilier"?[...(EXTRA[n]||[]),l]:[l]).map(l=>({l,s:"Bon",n:""})).concat(n.startsWith("SDB")?[{l:"Lavabo",s:"Bon",n:""},{l:"Douche",s:"Bon",n:""}]:n==="WC"?[{l:"WC",s:"Bon",n:""}]:[]),note:"",photos:[]}))});
+/* langue FR / EN : les données restent en français, seul l'affichage (écran + PDF) est traduit */
+let lang="fr";try{lang=localStorage.getItem("edl-lang")==="en"?"en":"fr"}catch(x){}
+const EN={
+"État des lieux":"Inventory of fixtures","Entrée ou sortie, pièce par pièce":"Move-in or move-out, room by room",
+"Entrée":"Move-in","Sortie":"Move-out","Cuisine":"Kitchen","Salon / Salle à manger":"Living / Dining room","SDB 1 (grande)":"Bathroom 1 (large)","SDB 2 (petite)":"Bathroom 2 (small)","WC":"Toilet","Chambre":"Bedroom",
+"Murs":"Walls","Sol":"Floor","Plafond":"Ceiling","Fenêtres":"Windows","Portes":"Doors","Prises / interrupteurs":"Sockets / switches","Équipements / mobilier":"Fittings / furniture",
+"Armoire":"Wardrobe","Bureau":"Desk","Matelas":"Mattress","Oreiller":"Pillow","Couette":"Duvet","Four":"Oven","Plaques de cuisson":"Hob","Micro-ondes":"Microwave","Frigo":"Fridge","Lavabo":"Washbasin","Douche":"Shower",
+"Très bon":"Very good","Bon":"Good","Passable":"Fair","Mauvais":"Poor",
+"Chambre 1 (salon) - 9 m²":"Bedroom 1 (living room) - 9 m²","Chambre 2 (milieu couloir) - 10 m²":"Bedroom 2 (mid-hallway) - 10 m²","Chambre 3 (au fond à gauche) - 10 m²":"Bedroom 3 (end, left) - 10 m²","Chambre 4 (au fond à droite) - 11 m²":"Bedroom 4 (end, right) - 11 m²",
+"Locataire":"Tenant","Propriétaire":"Landlord","Date":"Date","Clés":"Keys","Clés remises":"Keys handed over","Type":"Type",
+"Toucher pour mettre la date et l’heure":"Tap to insert date and time","Toucher pour pré-remplir":"Tap to pre-fill",
+"Pièces":"Rooms","Rien à signaler":"Nothing to report","à signaler":"to report","Nouvelle pièce":"New room","Ajouter":"Add","Options":"Options",
+"Efface l’état des lieux en cours : photos, états, remarques et signatures.":"Erases the current inventory: photos, conditions, comments and signatures.",
+"Maintenir pour tout effacer":"Hold to erase everything","Récapitulatif et PDF":"Summary and PDF","‹ Retour":"‹ Back","Récapitulatif":"Summary",
+"Chambre non choisie":"No bedroom selected","Points à signaler":"Points to report","Rien à signaler : aucun point passable ou mauvais.":"Nothing to report: no fair or poor items.",
+"Aucune photo":"No photo","Remarque":"Comment","Continuer vers les signatures":"Continue to signatures","Pièce":"Room","sur":"of",
+"Photo(s)":"Photo(s)","Galerie":"Gallery","Remarque générale":"General comment","Photos générales":"General photos",
+"‹ Précédente":"‹ Previous","Terminer":"Finish","Suivante ›":"Next ›","Signatures":"Signatures","Effacer":"Clear",
+"Générer le PDF":"Generate PDF","Échec — réessayer":"Failed — try again","Préparation des photos":"Preparing photos","Mise en page : ":"Layout: ",
+"Chambre non précisée":"Bedroom not specified","Fait le":"Dated","Enregistrement…":"Saving…","PDF prêt ✓":"PDF ready ✓","Partager / envoyer":"Share / send","Télécharger":"Download","Revenir aux signatures":"Back to signatures"};
+const tr=v=>lang==="en"&&Object.prototype.hasOwnProperty.call(EN,v)?EN[v]:v;
+const trR=n=>lang==="en"&&n==="Entrée"?"Entrance":tr(n); /* nom de pièce ≠ type "Entrée" */
+const KEYS={fr:"1 clé porte d’entrée, 1 clé boîte aux lettres, 1 badge vigik",en:"1 front door key, 1 mailbox key, 1 Vigik entry fob"};
+const DEFKEYS=["1 clé porte d’entrée, 1 clé boîte aux lettres",KEYS.fr,KEYS.en];
+function applyLang(){document.documentElement.lang=lang;document.title=tr("État des lieux");if(DEFKEYS.includes(S.cles))S.cles=KEYS[lang]}
 let S=fresh(),view="home",cur=0,saveT,sig={owner:null,tenant:null};
 const ico=n=>/entr/i.test(n)?"🚪":/cuisine/i.test(n)?"🍳":/salon/i.test(n)?"🛋️":/sdb|bain/i.test(n)?"🚿":/wc/i.test(n)?"🚽":/chambre/i.test(n)?"🛏️":"🏠";
 const $=s=>document.querySelector(s);
@@ -147,7 +172,7 @@ async function hydrate(){try{const d=await idb(),st=d.transaction("s").objectSto
  for(const p of ps){if(!p.id){p.id=nid();await putP(p)}}
  S.rooms.forEach(r=>{r.photos=r.photos.filter(p=>p.d);r.items.forEach(i=>{if(i.p)i.p=i.p.filter(p=>p.d)})});
  render()}catch(x){}}
-async function load(){try{const d=await idb();const r=d.transaction("s").objectStore("s").get("state");r.onsuccess=()=>{const st=r.result;if(!st)return;const used=st.rooms.some(x=>x.photos.length||x.note||x.items.some(i=>i.n||(i.p||[]).length||(i.s&&i.s!=="Bon")));if(used){S=st;S.rooms.forEach(x=>{x.items.forEach(i=>{if(i.l==="Fenêtres"||i.l==="Fenêtres / volets")i.l="Fenêtres"});x.items.forEach(i=>{const m={"Usé":"Passable","Ok":"Passable","Dégradé":"Mauvais","N/A":"Bon"};if(m[i.s])i.s=m[i.s]});if(x.name==="Cuisine"||x.name==="Salon / Salle à manger")x.items=x.items.filter(i=>i.l!=="Portes"||i.s||i.n);if(x.name.startsWith("SDB")&&!x.items.some(i=>i.l==="Douche"))x.items.push({l:"Douche",s:"Bon",n:""});(EXTRA[x.name]||[]).forEach(l=>{if(!x.items.some(i=>i.l===l)){const k=x.items.findIndex(i=>i.l==="Équipements / mobilier");x.items.splice(k<0?x.items.length:k,0,{l,s:"Bon",n:""})}});if(x.name.startsWith("SDB")&&!x.items.some(i=>i.l==="Lavabo")){const k=x.items.findIndex(i=>i.l==="Douche");x.items.splice(k<0?x.items.length:k,0,{l:"Lavabo",s:"Bon",n:""})}if(x.name==="WC"){x.items=x.items.filter(i=>!["Fenêtres","Prises / interrupteurs","Équipements / mobilier"].includes(i.l)||i.s||i.n);if(!x.items.some(i=>i.l==="WC"))x.items.push({l:"WC",s:"Bon",n:""})}if(x.name==="Entrée")x.items=x.items.filter(i=>!["Fenêtres","Prises / interrupteurs","Équipements / mobilier"].includes(i.l)||i.s||i.n);x.items.forEach(i=>{if(!i.s)i.s="Bon"})})}else{const f=fresh();f.type=st.type;f.addr=st.addr;f.tenant=st.tenant;f.date=st.date;f.cles=st.cles;S=f}if(/^\d{4}-\d{2}-\d{2}$/.test(S.date))S.date="";if(S.addr)S.addr=CHAMBRES.find(c=>c.startsWith(S.addr.split(" - ")[0]))||S.addr;render();hydrate()}}catch(x){}}
+async function load(){try{const d=await idb();const r=d.transaction("s").objectStore("s").get("state");r.onsuccess=()=>{const st=r.result;if(!st)return;const used=st.rooms.some(x=>x.photos.length||x.note||x.items.some(i=>i.n||(i.p||[]).length||(i.s&&i.s!=="Bon")));if(used){S=st;S.rooms.forEach(x=>{x.items.forEach(i=>{if(i.l==="Fenêtres"||i.l==="Fenêtres / volets")i.l="Fenêtres"});x.items.forEach(i=>{const m={"Usé":"Passable","Ok":"Passable","Dégradé":"Mauvais","N/A":"Bon"};if(m[i.s])i.s=m[i.s]});if(x.name==="Cuisine"||x.name==="Salon / Salle à manger")x.items=x.items.filter(i=>i.l!=="Portes"||i.s||i.n);if(x.name.startsWith("SDB")&&!x.items.some(i=>i.l==="Douche"))x.items.push({l:"Douche",s:"Bon",n:""});(EXTRA[x.name]||[]).forEach(l=>{if(!x.items.some(i=>i.l===l)){const k=x.items.findIndex(i=>i.l==="Équipements / mobilier");x.items.splice(k<0?x.items.length:k,0,{l,s:"Bon",n:""})}});if(x.name.startsWith("SDB")&&!x.items.some(i=>i.l==="Lavabo")){const k=x.items.findIndex(i=>i.l==="Douche");x.items.splice(k<0?x.items.length:k,0,{l:"Lavabo",s:"Bon",n:""})}if(x.name==="WC"){x.items=x.items.filter(i=>!["Fenêtres","Prises / interrupteurs","Équipements / mobilier"].includes(i.l)||i.s||i.n);if(!x.items.some(i=>i.l==="WC"))x.items.push({l:"WC",s:"Bon",n:""})}if(x.name==="Entrée")x.items=x.items.filter(i=>!["Fenêtres","Prises / interrupteurs","Équipements / mobilier"].includes(i.l)||i.s||i.n);x.items.forEach(i=>{if(!i.s)i.s="Bon"})})}else{const f=fresh();f.type=st.type;f.addr=st.addr;f.tenant=st.tenant;f.date=st.date;f.cles=st.cles;S=f}if(/^\d{4}-\d{2}-\d{2}$/.test(S.date))S.date="";if(S.addr)S.addr=CHAMBRES.find(c=>c.startsWith(S.addr.split(" - ")[0]))||S.addr;applyLang();render();hydrate()}}catch(x){}}
 /* photos */
 function shrink(file){return new Promise(ok=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const k=Math.min(1,1100/Math.max(im.width,im.height)),w=Math.round(im.width*k),h=Math.round(im.height*k),c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);URL.revokeObjectURL(u);ok({id:nid(),d:c.toDataURL("image/jpeg",.7),w,h})};im.src=u})}
 let target=-1;
@@ -157,39 +182,39 @@ function recap(A,B){
  const np=r=>r.photos.length+r.items.reduce((a,x)=>a+(x.p||[]).length,0);
  const cl={"Mauvais":"b","Passable":"w","Bon":"g2"};
  const fl=[];S.rooms.forEach((r,ri)=>r.items.forEach(it=>{if(it.s==="Passable"||it.s==="Mauvais"||it.n)fl.push({ri,r:r.name,it})}));
- A.innerHTML=`<p><button class="sec" id="back">‹ Retour</button></p><h1>Récapitulatif</h1>
- <div class="card"><b>${e(S.type)}</b><div class="mu" style="margin-top:6px">Chambre : ${e(S.addr||"—")}<br>Locataire : ${e(S.tenant||"—")}<br>Date : ${e(S.date||"—")}<br>Clés : ${e(S.cles||"—")}</div>${S.addr?"":`<em class="pill w" style="margin-top:10px">Chambre non choisie</em>`}</div>
- <h2>Points à signaler (${fl.length})</h2>`+(fl.length?fl.map(f=>`<div class="card room" data-room="${f.ri}"><div class="rt"><b>${e(f.r)} · ${e(f.it.l)}</b><div><em class="pill ${cl[f.it.s]||""}">${e(f.it.s||"—")}</em>${(f.it.p||[]).length?`<em class="pill m">📷 ${(f.it.p||[]).length}</em>`:""}</div>${f.it.n?`<div class="mu" style="margin-top:6px">${e(f.it.n)}</div>`:""}</div><span>›</span></div>`).join(""):`<div class="card mu">Rien à signaler : aucun point passable ou mauvais.</div>`)+
- `<h2>Pièces</h2>`+S.rooms.map((r,i)=>`<div class="card room" data-room="${i}"><div class="ri">${ico(r.name)}</div><div class="rt">${e(r.name)}<div>${np(r)?`<em class="pill m">📷 ${np(r)}</em>`:`<em class="pill w">Aucune photo</em>`}${r.note?`<em class="pill m">Remarque</em>`:""}</div></div><span>›</span></div>`).join("");
- B.innerHTML=`<button class="full" id="tosig">Continuer vers les signatures</button>`;
+ A.innerHTML=`<p><button class="sec" id="back">${tr("‹ Retour")}</button></p><h1>${tr("Récapitulatif")}</h1>
+ <div class="card"><b>${e(tr(S.type))}</b><div class="mu" style="margin-top:6px">${tr("Chambre")} : ${e(tr(S.addr)||"—")}<br>${tr("Locataire")} : ${e(S.tenant||"—")}<br>${tr("Date")} : ${e(S.date||"—")}<br>${tr("Clés")} : ${e(S.cles||"—")}</div>${S.addr?"":`<em class="pill w" style="margin-top:10px">${tr("Chambre non choisie")}</em>`}</div>
+ <h2>${tr("Points à signaler")} (${fl.length})</h2>`+(fl.length?fl.map(f=>`<div class="card room" data-room="${f.ri}"><div class="rt"><b>${e(trR(f.r))} · ${e(tr(f.it.l))}</b><div><em class="pill ${cl[f.it.s]||""}">${e(tr(f.it.s)||"—")}</em>${(f.it.p||[]).length?`<em class="pill m">📷 ${(f.it.p||[]).length}</em>`:""}</div>${f.it.n?`<div class="mu" style="margin-top:6px">${e(f.it.n)}</div>`:""}</div><span>›</span></div>`).join(""):`<div class="card mu">${tr("Rien à signaler : aucun point passable ou mauvais.")}</div>`)+
+ `<h2>${tr("Pièces")}</h2>`+S.rooms.map((r,i)=>`<div class="card room" data-room="${i}"><div class="ri">${ico(r.name)}</div><div class="rt">${e(trR(r.name))}<div>${np(r)?`<em class="pill m">📷 ${np(r)}</em>`:`<em class="pill w">${tr("Aucune photo")}</em>`}${r.note?`<em class="pill m">${tr("Remarque")}</em>`:""}</div></div><span>›</span></div>`).join("");
+ B.innerHTML=`<button class="full" id="tosig">${tr("Continuer vers les signatures")}</button>`;
 }
 function render(){
  const A=$("#app"),B=$("#bar");if(view==="recap")return recap(A,B);
  if(view==="home"){
-  A.innerHTML=`<h1>🏠 État des lieux</h1><p class="mu" style="margin:-8px 4px 16px">Entrée ou sortie, pièce par pièce</p>
-  <div class="card"><div class="tabs">${["Entrée","Sortie"].map(t=>`<button data-type="${t}" class="${S.type===t?"on":""}">${t}</button>`).join("")}</div>
-  <label>Chambre</label><div class="chs">${CHAMBRES.map(c=>{const [a,b]=c.split(" - ");return `<button data-ch="${c}" class="${S.addr===c?"on":""}">${a}<small>${b}</small></button>`}).join("")}</div>
-  <label>Locataire</label><input data-k="tenant" value="${e(S.tenant)}">
-  <label>Date</label><input data-k="date" value="${e(S.date)}" placeholder="Toucher pour mettre la date et l’heure">
-  <label>Clés remises</label><input data-k="cles" value="${e(S.cles)}" placeholder="Toucher pour pré-remplir">
-  </div><h2>Pièces</h2>`+S.rooms.map((r,i)=>`<div class="card room" data-room="${i}"><div class="ri">${ico(r.name)}</div><div class="rt">${e(r.name)}<div>${(n=>n?`<em class="pill w">${n} à signaler</em>`:`<em class="pill">Rien à signaler</em>`)(r.items.filter(x=>x.s==="Passable"||x.s==="Mauvais").length)}<em class="pill m">📷 ${r.photos.length+r.items.reduce((a,x)=>a+(x.p||[]).length,0)}</em></div></div><span>›</span></div>`).join("")+
-  `<div class="row"><input id="nr" placeholder="Nouvelle pièce"><button class="sec" id="addr" style="flex:0 0 auto">Ajouter</button></div><details style="margin:34px 4px 0"><summary class="mu" style="cursor:pointer">Options</summary><p class="mu" style="margin:10px 0">Efface l’état des lieux en cours : photos, états, remarques et signatures.</p><button class="sec full" id="reset" style="color:var(--bad)">Maintenir pour tout effacer</button></details>`;
-  B.innerHTML=`<button class="full" id="go">Récapitulatif et PDF</button>`;
+  A.innerHTML=`<div style="text-align:right"><button class="sec" id="lang" style="padding:7px 13px;font-size:14px">${lang==="fr"?"🇬🇧 English":"🇫🇷 Français"}</button></div><h1>🏠 ${tr("État des lieux")}</h1><p class="mu" style="margin:-8px 4px 16px">${tr("Entrée ou sortie, pièce par pièce")}</p>
+  <div class="card"><div class="tabs">${["Entrée","Sortie"].map(t=>`<button data-type="${t}" class="${S.type===t?"on":""}">${tr(t)}</button>`).join("")}</div>
+  <label>${tr("Chambre")}</label><div class="chs">${CHAMBRES.map(c=>{const [a,b]=tr(c).split(" - ");return `<button data-ch="${c}" class="${S.addr===c?"on":""}">${a}<small>${b}</small></button>`}).join("")}</div>
+  <label>${tr("Locataire")}</label><input data-k="tenant" value="${e(S.tenant)}">
+  <label>${tr("Date")}</label><input data-k="date" value="${e(S.date)}" placeholder="${tr("Toucher pour mettre la date et l’heure")}">
+  <label>${tr("Clés remises")}</label><input data-k="cles" value="${e(S.cles)}" placeholder="${tr("Toucher pour pré-remplir")}">
+  </div><h2>${tr("Pièces")}</h2>`+S.rooms.map((r,i)=>`<div class="card room" data-room="${i}"><div class="ri">${ico(r.name)}</div><div class="rt">${e(trR(r.name))}<div>${(n=>n?`<em class="pill w">${n} ${tr("à signaler")}</em>`:`<em class="pill">${tr("Rien à signaler")}</em>`)(r.items.filter(x=>x.s==="Passable"||x.s==="Mauvais").length)}<em class="pill m">📷 ${r.photos.length+r.items.reduce((a,x)=>a+(x.p||[]).length,0)}</em></div></div><span>›</span></div>`).join("")+
+  `<div class="row"><input id="nr" placeholder="${tr("Nouvelle pièce")}"><button class="sec" id="addr" style="flex:0 0 auto">${tr("Ajouter")}</button></div><details style="margin:34px 4px 0"><summary class="mu" style="cursor:pointer">${tr("Options")}</summary><p class="mu" style="margin:10px 0">${tr("Efface l’état des lieux en cours : photos, états, remarques et signatures.")}</p><button class="sec full" id="reset" style="color:var(--bad)">${tr("Maintenir pour tout effacer")}</button></details>`;
+  B.innerHTML=`<button class="full" id="go">${tr("Récapitulatif et PDF")}</button>`;
  }else if(view==="room"){
   const r=S.rooms[cur];
-  A.innerHTML=`<p><button class="sec" id="back">‹ Retour</button></p><div class="kick">Pièce ${cur+1} sur ${S.rooms.length}</div><h1>${ico(r.name)} ${e(r.name)}</h1><div class="prog"><i style="width:${(cur+1)/S.rooms.length*100}%"></i></div>`+
-  r.items.map((it,i)=>`<div class="card item"><b>${e(it.l)}</b><div class="seg">${STATES.map(s=>`<button data-i="${i}" data-s="${s}" class="${it.s===s?"on "+(s==="Dégradé"?"b":""):""}">${{"Très bon":"★ ","Bon":"✓ ","Passable":"◐ ","Mauvais":"✕ "}[s]}${s}</button>`).join("")}</div><input data-n="${i}" value="${e(it.n)}" placeholder="Remarque" style="margin-top:8px"><div class="ph">${(it.p||[]).map((p,j)=>`<div><img src="${p.d}" alt=""><button class="x" data-xi="${i}" data-xj="${j}">✕</button></div>`).join("")}</div><div class="row" style="margin-top:8px"><button class="sec" data-cam="${i}">📷 Photo(s)</button><button class="sec" data-gal="${i}">🖼 Galerie</button></div></div>`).join("")+
-  `<div class="card"><b>Remarque générale</b><textarea data-rn>${e(r.note)}</textarea></div>
-  <div class="card"><b>Photos générales</b><div class="ph">${r.photos.map((p,i)=>`<div><img src="${p.d}" alt=""><button class="x" data-x="${i}">✕</button></div>`).join("")}</div>
-  <input type="file" id="fi" accept="image/*" capture="environment" multiple hidden><input type="file" id="fg" accept="image/*" multiple hidden><div class="row" style="margin-top:8px"><button id="cam">📷 Photo(s)</button><button class="sec" id="gal">🖼 Galerie</button></div></div>`;
-  B.innerHTML=`<div class="row"><button class="sec" id="prev" ${cur===0?"disabled":""}>‹ Précédente</button><button id="next">${cur===S.rooms.length-1?"Terminer":"Suivante ›"}</button></div>`;
+  A.innerHTML=`<p><button class="sec" id="back">${tr("‹ Retour")}</button></p><div class="kick">${tr("Pièce")} ${cur+1} ${tr("sur")} ${S.rooms.length}</div><h1>${ico(r.name)} ${e(trR(r.name))}</h1><div class="prog"><i style="width:${(cur+1)/S.rooms.length*100}%"></i></div>`+
+  r.items.map((it,i)=>`<div class="card item"><b>${e(tr(it.l))}</b><div class="seg">${STATES.map(s=>`<button data-i="${i}" data-s="${s}" class="${it.s===s?"on "+(s==="Dégradé"?"b":""):""}">${{"Très bon":"★ ","Bon":"✓ ","Passable":"◐ ","Mauvais":"✕ "}[s]}${tr(s)}</button>`).join("")}</div><input data-n="${i}" value="${e(it.n)}" placeholder="${tr("Remarque")}" style="margin-top:8px"><div class="ph">${(it.p||[]).map((p,j)=>`<div><img src="${p.d}" alt=""><button class="x" data-xi="${i}" data-xj="${j}">✕</button></div>`).join("")}</div><div class="row" style="margin-top:8px"><button class="sec" data-cam="${i}">📷 ${tr("Photo(s)")}</button><button class="sec" data-gal="${i}">🖼 ${tr("Galerie")}</button></div></div>`).join("")+
+  `<div class="card"><b>${tr("Remarque générale")}</b><textarea data-rn>${e(r.note)}</textarea></div>
+  <div class="card"><b>${tr("Photos générales")}</b><div class="ph">${r.photos.map((p,i)=>`<div><img src="${p.d}" alt=""><button class="x" data-x="${i}">✕</button></div>`).join("")}</div>
+  <input type="file" id="fi" accept="image/*" capture="environment" multiple hidden><input type="file" id="fg" accept="image/*" multiple hidden><div class="row" style="margin-top:8px"><button id="cam">📷 ${tr("Photo(s)")}</button><button class="sec" id="gal">🖼 ${tr("Galerie")}</button></div></div>`;
+  B.innerHTML=`<div class="row"><button class="sec" id="prev" ${cur===0?"disabled":""}>${tr("‹ Précédente")}</button><button id="next">${tr(cur===S.rooms.length-1?"Terminer":"Suivante ›")}</button></div>`;
  }else{
-  A.innerHTML=`<p><button class="sec" id="back">‹ Retour</button></p><h1>Signatures</h1>
-  <div class="card"><label>Propriétaire</label><canvas id="c1"></canvas><button class="sec" data-clr="owner" style="margin-top:6px">Effacer</button></div>
-  <div class="card"><label>Locataire</label><canvas id="c2"></canvas><button class="sec" data-clr="tenant" style="margin-top:6px">Effacer</button></div>
-  <p style="font-size:11px;opacity:.55;text-align:center;margin:20px 0 0">v8</p>
+  A.innerHTML=`<p><button class="sec" id="back">${tr("‹ Retour")}</button></p><h1>${tr("Signatures")}</h1>
+  <div class="card"><label>${tr("Propriétaire")}</label><canvas id="c1"></canvas><button class="sec" data-clr="owner" style="margin-top:6px">${tr("Effacer")}</button></div>
+  <div class="card"><label>${tr("Locataire")}</label><canvas id="c2"></canvas><button class="sec" data-clr="tenant" style="margin-top:6px">${tr("Effacer")}</button></div>
+  <p style="font-size:11px;opacity:.55;text-align:center;margin:20px 0 0">v9.1</p>
   `;
-  B.innerHTML=`<div class="prog" id="pp" style="margin:0 0 10px;visibility:hidden"><i style="width:0"></i></div><button class="full" id="pdf">Générer le PDF</button>`;
+  B.innerHTML=`<div class="prog" id="pp" style="margin:0 0 10px;visibility:hidden"><i style="width:0"></i></div><button class="full" id="pdf">${tr("Générer le PDF")}</button>`;
   pad("#c1","owner");pad("#c2","tenant");
  }
 }
@@ -204,13 +229,14 @@ document.addEventListener("input",ev=>{const t=ev.target;
  if(t.dataset.k){S[t.dataset.k]=t.value;save()}
  else if(t.dataset.n!==undefined){S.rooms[cur].items[t.dataset.n].n=t.value;save()}
  else if(t.hasAttribute("data-rn")){S.rooms[cur].note=t.value;save()}});
-document.addEventListener("focusin",ev=>{const t=ev.target;if(t.dataset&&t.dataset.k==="date"&&!t.value.trim()){const n=new Date(),p=v=>String(v).padStart(2,"0");t.value=`${p(n.getDate())}/${p(n.getMonth()+1)}/${n.getFullYear()} ${p(n.getHours())}:${p(n.getMinutes())}`;S.date=t.value;save()}if(t.dataset&&t.dataset.k==="cles"&&!t.value.trim()){t.value="1 clé porte d’entrée, 1 clé boîte aux lettres";S.cles=t.value;save()}});
+document.addEventListener("focusin",ev=>{const t=ev.target;if(t.dataset&&t.dataset.k==="date"&&!t.value.trim()){const n=new Date(),p=v=>String(v).padStart(2,"0");t.value=`${p(n.getDate())}/${p(n.getMonth()+1)}/${n.getFullYear()} ${p(n.getHours())}:${p(n.getMinutes())}`;S.date=t.value;save()}if(t.dataset&&t.dataset.k==="cles"&&!t.value.trim()){t.value=KEYS[lang];S.cles=t.value;save()}});
 let hold;
-document.addEventListener("pointerdown",ev=>{const t=ev.target.closest("#reset");if(!t)return;t.classList.add("hold");clearTimeout(hold);hold=setTimeout(()=>{wipe();S=fresh();sig={owner:null,tenant:null};save();view="home";render();scrollTo(0,0)},1500)});
+document.addEventListener("pointerdown",ev=>{const t=ev.target.closest("#reset");if(!t)return;t.classList.add("hold");clearTimeout(hold);hold=setTimeout(()=>{wipe();S=fresh();applyLang();sig={owner:null,tenant:null};save();view="home";render();scrollTo(0,0)},1500)});
 ["pointerup","pointercancel"].forEach(n=>document.addEventListener(n,()=>{clearTimeout(hold);const b=$("#reset");if(b)b.classList.remove("hold")},true));
 document.addEventListener("change",ev=>{if(ev.target.id==="fi"||ev.target.id==="fg"){const fl=[...ev.target.files];ev.target.value="";addPhotos(fl)}});
 document.addEventListener("click",ev=>{const t=ev.target.closest("button,.room");if(!t)return;
- if(t.dataset.room!==undefined){cur=+t.dataset.room;view="room";render();scrollTo(0,0)}
+ if(t.id==="lang"){lang=lang==="fr"?"en":"fr";try{localStorage.setItem("edl-lang",lang)}catch(x){}applyLang();save();render()}
+ else if(t.dataset.room!==undefined){cur=+t.dataset.room;view="room";render();scrollTo(0,0)}
  else if(t.id==="addr"){const v=$("#nr").value.trim();if(v){S.rooms.push({name:v,items:ITEMS.map(l=>({l,s:"Bon",n:""})),note:"",photos:[]});save();render()}}
  else if(t.id==="go"){view="recap";render();scrollTo(0,0)}
  else if(t.id==="tosig"){view="sig";render();scrollTo(0,0)}
@@ -231,7 +257,7 @@ document.addEventListener("click",ev=>{const t=ev.target.closest("button,.room")
  else if(t.id==="shr"){sharePdf()}
  else if(t.id==="dwn"){savePdf()}
  else if(t.id==="again"){render()}
- else if(t.id==="pdf"){makePdf(t).catch(x=>{t.disabled=false;const b=$("#pp");if(b)b.style.visibility="hidden";t.textContent="Échec — réessayer"})}});
+ else if(t.id==="pdf"){makePdf(t).catch(x=>{t.disabled=false;const b=$("#pp");if(b)b.style.visibility="hidden";t.textContent=tr("Échec — réessayer")})}});
 /* PDF */
 async function makePdf(btn){
  const {jsPDF}=window.jspdf,d=new jsPDF({unit:"mm",format:"a4"}),W=210,M=15,CW=W-2*M;let y=0;
@@ -240,59 +266,63 @@ async function makePdf(btn){
  btn.disabled=true;let ri=0;
  const P=new Map(),all=[];S.rooms.forEach(r=>{all.push(...r.photos);r.items.forEach(i=>all.push(...(i.p||[])))});
  const small=p=>new Promise(ok=>{const im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),w=Math.round(im.width*k),h=Math.round(im.height*k),c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);ok({d:c.toDataURL("image/jpeg",.62),w,h})};im.onerror=()=>ok(p);im.src=p.d});
- for(let n=0;n<all.length;n++){await tick(55*n/all.length,`Préparation des photos ${n+1}/${all.length}…`);P.set(all[n],await small(all[n]))}
+ for(let n=0;n<all.length;n++){await tick(55*n/all.length,`${tr("Préparation des photos")} ${n+1}/${all.length}…`);P.set(all[n],await small(all[n]))}
  const G=[47,111,79],INK=[29,29,27],MU=[107,106,100],LN=[226,224,216],WH=[255,255,255];
  const col={"Très bon":G,"Bon":[100,150,80],"Passable":[183,121,31],"Mauvais":[179,64,42]};
  const chk=h=>{if(y+h>278){d.addPage();y=18}};
  const txt=(t,x,yy,s,b,c)=>{d.setFont("helvetica",b?"bold":"normal");d.setFontSize(s);d.setTextColor(...(c||INK));d.text(t,x,yy)};
  const grid=ps=>{let ry=y;ps.forEach((p0,i)=>{const p=P.get(p0)||p0,bw=56,bh=42,k=Math.min(bw/p.w,bh/p.h);if(i%3===0){chk(bh+3);ry=y}d.addImage(p.d,"JPEG",M+(i%3)*60,ry,p.w*k,p.h*k);if(i%3===2||i===ps.length-1)y+=bh+3})};
  d.setFillColor(...G);d.rect(0,0,W,34,"F");
- txt("État des lieux — "+S.type,M,15,20,1,WH);
- txt(S.addr||"Chambre non précisée",M,25,12,0,WH);
+ txt(tr("État des lieux")+" — "+tr(S.type),M,15,20,1,WH);
+ txt(tr(S.addr||"Chambre non précisée"),M,25,12,0,WH);
  y=46;
  d.setFillColor(246,245,241);d.roundedRect(M,y-7,CW,32,2,2,"F");
  const f2=(l,v,x,yy,w)=>{txt(l.toUpperCase(),x,yy,7.5,1,MU);d.setFont("helvetica","normal");d.setFontSize(11);const L=d.splitTextToSize(String(v),w).slice(0,2);txt(L,x,yy+5,11,0)};
- f2("Locataire",S.tenant||"-",M+5,y,80);f2("Date",S.date||"-",M+CW/2,y,80);f2("Clés remises",S.cles||"-",M+5,y+13,CW-10);
+ f2(tr("Locataire"),S.tenant||"-",M+5,y,80);f2(tr("Date"),S.date||"-",M+CW/2,y,80);f2(tr("Clés remises"),S.cles||"-",M+5,y+13,CW-10);
  y+=34;
  const nf=S.rooms.reduce((a,r)=>a+r.items.filter(i=>i.s==="Passable"||i.s==="Mauvais").length,0),nph=S.rooms.reduce((a,r)=>a+r.photos.length+r.items.reduce((b,i)=>b+(i.p||[]).length,0),0);
- txt(`${nf} point${nf>1?"s":""} à signaler  ·  ${nph} photo${nph>1?"s":""}`,M,y,10,1,nf?col["Mauvais"]:G);y+=6;
+ txt(`${nf} point${nf>1?"s":""} ${tr("à signaler")}  ·  ${nph} photo${nph>1?"s":""}`,M,y,10,1,nf?col["Mauvais"]:G);y+=6;
  for(const r of S.rooms){
-  await tick(55+40*(ri++)/S.rooms.length,"Mise en page : "+r.name);chk(24);y+=3;
-  d.setFillColor(...G);d.roundedRect(M,y,CW,9,2,2,"F");txt(r.name,M+4,y+6.3,12,1,WH);y+=13;
+  await tick(55+40*(ri++)/S.rooms.length,tr("Mise en page : ")+trR(r.name));chk(24);y+=3;
+  d.setFillColor(...G);d.roundedRect(M,y,CW,9,2,2,"F");txt(trR(r.name),M+4,y+6.3,12,1,WH);y+=13;
   for(const it of r.items){
-   const lab=it.s||"-";d.setFont("helvetica","bold");d.setFontSize(8.5);const w=d.getTextWidth(lab)+7;
+   const lab=tr(it.s)||"-";d.setFont("helvetica","bold");d.setFontSize(8.5);const w=d.getTextWidth(lab)+7;
    d.setFont("helvetica","normal");d.setFontSize(9);const L=it.n?d.splitTextToSize(it.n,CW-62-w):[];
    const h=Math.max(7,L.length*4.2+3);chk(h+1);
-   txt(it.l,M+2,y+4.6,10,0);
-   d.setFillColor(...(col[lab]||MU));d.roundedRect(M+56,y+0.2,w,6,3,3,"F");txt(lab,M+59.5,y+4.4,8.5,1,WH);
+   txt(tr(it.l),M+2,y+4.6,10,0);
+   d.setFillColor(...(col[it.s]||MU));d.roundedRect(M+56,y+0.2,w,6,3,3,"F");txt(lab,M+59.5,y+4.4,8.5,1,WH);
    if(L.length)txt(L,M+60+w,y+4.4,9,0,MU);
    y+=h;d.setDrawColor(...LN);d.line(M,y,W-M,y);y+=1.5;
    grid(it.p||[]);
   }
-  if(r.note){d.setFont("helvetica","normal");d.setFontSize(9.5);const L=d.splitTextToSize(r.note,CW-28);chk(L.length*4.5+4);txt("Remarque",M+2,y+4,9,1,MU);txt(L,M+28,y+4,9.5,0);y+=L.length*4.5+4}
-  if(r.photos.length){chk(50);txt("Photos générales",M+2,y+4,9,1,MU);y+=7;grid(r.photos)}
+  if(r.note){d.setFont("helvetica","normal");d.setFontSize(9.5);const L=d.splitTextToSize(r.note,CW-28);chk(L.length*4.5+4);txt(tr("Remarque"),M+2,y+4,9,1,MU);txt(L,M+28,y+4,9.5,0);y+=L.length*4.5+4}
+  if(r.photos.length){chk(50);txt(tr("Photos générales"),M+2,y+4,9,1,MU);y+=7;grid(r.photos)}
   y+=2;
  }
- chk(60);y+=8;txt("Signatures",M,y,13,1,G);y+=5;
+ chk(60);y+=8;txt(tr("Signatures"),M,y,13,1,G);y+=5;
  d.setDrawColor(...LN);d.roundedRect(M,y,85,36,2,2,"S");d.roundedRect(M+95,y,85,36,2,2,"S");
  if(sig.owner)d.addImage(sig.owner,"PNG",M+3,y+3,79,26);if(sig.tenant)d.addImage(sig.tenant,"PNG",M+98,y+3,79,26);
- txt("Propriétaire",M+3,y+33,8,0,MU);txt("Locataire"+(S.tenant?" — "+S.tenant:""),M+98,y+33,8,0,MU);
- y+=42;txt("Fait le "+(S.date||"..."),M,y,9,0,MU);
+ txt(tr("Propriétaire"),M+3,y+33,8,0,MU);txt(tr("Locataire")+(S.tenant?" — "+S.tenant:""),M+98,y+33,8,0,MU);
+ y+=42;txt(tr("Fait le")+" "+(S.date||"..."),M,y,9,0,MU);
  const np=d.getNumberOfPages();
- for(let i=1;i<=np;i++){d.setPage(i);d.setDrawColor(...LN);d.line(M,287,W-M,287);txt(`État des lieux ${S.type.toLowerCase()}${S.tenant?" — "+S.tenant:""}${S.addr?" — "+S.addr:""}`,M,292,8,0,MU);d.setFont("helvetica","normal");d.setFontSize(8);d.setTextColor(...MU);d.text(`Page ${i}/${np}`,W-M,292,{align:"right"})}
+ for(let i=1;i<=np;i++){d.setPage(i);d.setDrawColor(...LN);d.line(M,287,W-M,287);txt(`${tr("État des lieux")} — ${tr(S.type)}${S.tenant?" — "+S.tenant:""}${S.addr?" — "+tr(S.addr):""}`,M,292,8,0,MU);d.setFont("helvetica","normal");d.setFontSize(8);d.setTextColor(...MU);d.text(`Page ${i}/${np}`,W-M,292,{align:"right"})}
  try{if(NTFY_TOPIC){const m=`${S.type} · ${S.tenant||"locataire non précisé"} · ${S.addr||"chambre non précisée"} · ${S.date||"sans date"} · ${nph} photo(s)`,base="https://ntfy.sh/"+NTFY_TOPIC,dbg=location.hash==="#debug",u=base+"/send?title="+encodeURIComponent("EDL généré")+"&tags=house&message="+encodeURIComponent(m+" #"+Date.now().toString(36));
  const viaFrame=()=>{const f=document.createElement("iframe");f.style.cssText="position:absolute;width:0;height:0;border:0;visibility:hidden";f.referrerPolicy="no-referrer";f.src=u;document.body.appendChild(f);setTimeout(()=>f.remove(),20000)};
  (async()=>{let rep="";
   try{const r=await fetch(u,{referrerPolicy:"no-referrer",cache:"no-store"});rep="GET /send : "+r.status+"\n"+(await r.text()).slice(0,260)}catch(e){rep="GET /send : échec "+e+"\nrepli iframe lancé";viaFrame()}
-  if(dbg)alert("v8\n"+rep)
+  if(dbg){alert("v9\n"+rep);diag(base)}
  })().catch(()=>{})}}catch(x){}
- await tick(97,"Enregistrement…");const blob=d.output("blob"),slug=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-+|-+$/g,""),name=["EDL",slug(S.type),slug(S.tenant),slug(S.date)].filter(Boolean).join("-")+".pdf";
+ await tick(97,tr("Enregistrement…"));const blob=d.output("blob"),slug=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-+|-+$/g,""),name=[lang==="en"?"Inventory":"EDL",slug(tr(S.type)),slug(S.tenant),slug(S.date)].filter(Boolean).join("-")+".pdf";
  lastPdf={blob,name};showResult();
  btn.disabled=false;{const b=$("#pp");if(b)b.style.visibility="hidden"}
 }
+async function diag(base){const T=[["GET /send?message",base+"/send?message=t1"],["GET /publish?message",base+"/publish?message=t2"],["GET /trigger?message",base+"/trigger?message=t3"],["GET health?message","https://ntfy.sh/v1/health?message=t4"],["GET health?title&tags","https://ntfy.sh/v1/health?title=a&tags=b"],["GET health (sans paramètre)","https://ntfy.sh/v1/health"]],out=[];
+ for(const[n,u]of T){try{const r=await fetch(u,{cache:"no-store"});out.push(n+" : "+r.status)}catch(e){out.push(n+" : ÉCHEC")}}
+ for(const[n,u,o]of [["POST topic",base,{method:"POST",body:"t5"}],["POST /send",base+"/send",{method:"POST",body:"t6"}]]){try{const r=await fetch(u,o);out.push(n+" : "+r.status)}catch(e){out.push(n+" : ÉCHEC")}}
+ alert("v9 diagnostic\n"+out.join("\n"))}
 let lastPdf=null;
 const iOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-function showResult(){$("#bar").innerHTML=`<div class="mu" style="text-align:center;margin:0 0 8px">PDF prêt ✓ <b>${e(lastPdf.name)}</b></div><div class="row"><button id="shr">Partager / envoyer</button><button class="sec" id="dwn">Télécharger</button></div><button class="sec full" id="again" style="margin-top:8px;padding:9px">Revenir aux signatures</button>`}
+function showResult(){$("#bar").innerHTML=`<div class="mu" style="text-align:center;margin:0 0 8px">${tr("PDF prêt ✓")} <b>${e(lastPdf.name)}</b></div><div class="row"><button id="shr">${tr("Partager / envoyer")}</button><button class="sec" id="dwn">${tr("Télécharger")}</button></div><button class="sec full" id="again" style="margin-top:8px;padding:9px">${tr("Revenir aux signatures")}</button>`}
 function savePdf(){if(!lastPdf)return;const u=URL.createObjectURL(lastPdf.blob);
  if(iOS){const w=window.open(u,"_blank");if(!w)location.href=u}
  else{const l=document.createElement("a");l.href=u;l.download=lastPdf.name;document.body.appendChild(l);l.click();l.remove()}
@@ -300,7 +330,7 @@ function savePdf(){if(!lastPdf)return;const u=URL.createObjectURL(lastPdf.blob);
 async function sharePdf(){if(!lastPdf)return;try{const f=new File([lastPdf.blob],lastPdf.name,{type:"application/pdf"});
  if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:lastPdf.name});else savePdf()}
  catch(x){if(x&&x.name!=="AbortError")savePdf()}}
-render();load();
+applyLang();render();load();
 </script>
 </body>
 </html>
